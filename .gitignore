@@ -1,0 +1,23 @@
+# Secrets and local config
+.env
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+
+# Tool caches
+.ruff_cache/
+.pytest_cache/
+
+# Local state and service data
+data/
+*.db
+*.sqlite
+*.sqlite3
+qdrant_storage/
+
+# OS
+.DS_Store

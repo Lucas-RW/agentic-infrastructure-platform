@@ -148,6 +148,7 @@ Do stages in order. Each stage must meet its "done when" before moving on.
 *Done when:* measurably better than Stage 2.
 
 **Stage 4: Golden dataset + evals.** 30–50 questions (include vague, multi-file, and no-answer questions) with expected answers and source files. Upload to LangSmith. RAGAS metrics. Tracing on.
+*Prerequisite:* **register a second, larger eval repo first.** `distributed-metrics-platform` is ~23 KB of Go (~30–60 chunks), which is too small to differentiate the Planned Comparisons — top-5 out of ~40 points scores well under every configuration, and a reranker has no noisy tail to fix. Pick a mid-size Go OSS repo (target roughly 500+ chunks), register it alongside the test repo, and write the golden dataset against it. `distributed-metrics-platform` stays the Stage 1 / sync-worker / MCP-write-tool repo. This needs no architecture change — multi-repo is already built per D-003 — and doubles as the real proof that `repo_id` filtering isolates repos.
 *Done when:* one command produces a score report. Then swap in Chonkie and measure.
 
 **Stage 5: LangGraph agent.** State (question, rewritten query, chunks, retry count, answer); nodes Retrieve, Judge, Rewrite, Generate; max 2 retries; "I couldn't find this" fallback.
@@ -174,11 +175,15 @@ Stages 6–8 may be done in any order once Stage 5 works.
 
 ## Test repo
 
-- **Build and eval on:** Lucas's own small full-stack project (name and URL to fill in). Chosen because Lucas knows the code well enough to write correct golden answers, can push to it to test the sync worker, and can safely test MCP write tools on it.
+- **Build and eval on:** `distributed-metrics-platform` — https://github.com/Lucas-RW/distributed-metrics-platform
+  - `repo_id`: `distributed-metrics-platform`
+  - Languages: Go (primary), Dockerfile
+  - Chosen because Lucas knows the code well enough to write correct golden answers, can push to it to test the sync worker, and can safely test MCP write tools on it.
 - The golden dataset is written for this repo.
+- **Chunking note:** Go is supported by `RecursiveCharacterTextSplitter.from_language` (`Language.GO`) and by Chonkie's tree-sitter `CodeChunker`. Dockerfiles have no language-specific splitter and fall back to the generic recursive splitter.
 
 ## Open items
-- Fill in the test repo's name, URL, and languages
+- None
 
 ---
 
@@ -227,4 +232,36 @@ Newest entries at the bottom. Never delete entries.
 - Now: Lucas's own small full-stack project is the build and eval repo
 - Why: Known code means accurate golden answers, and Lucas can push to it to test syncing and write tools
 - Impact: Stage 1 (first repo indexed), Stage 4 (golden dataset written for this repo)
+- Approved by: Lucas
+
+### D-005 — 2026-12-05 — Stage 0 scaffolding built
+- Area: Setup
+- Was: Repo contained only this file — no Python env, folders, config, or diagram
+- Now: `uv` env on Python 3.12; package folders per the Project layout section; root `config.py` (pydantic-settings `Settings`) holding all defaults and skip lists; `.env.example` + `.gitignore`; `pre-commit` with `ruff check --fix`, `ruff format`, and basic hygiene hooks; `docs/architecture.md` with Mermaid diagrams for both flows. `uv` chosen over `poetry` for faster installs and a simpler lockfile. Stage 1 dependencies (`qdrant-client[fastembed]`, `langchain-text-splitters`, `sentence-transformers`, `GitPython`, `APScheduler`) deliberately deferred to the start of Stage 1 so multi-GB torch wheels do not land before they are used
+- Why: Stage 0 done-when (clean repo + architecture diagram)
+- Impact: Stage 0 complete; `config.py` is where later experiment flags (DBSF, Chonkie, miniCOIL) belong per rule 5
+- Approved by: Lucas
+
+### D-006 — 2026-12-05 — This file renamed from `CLAUDE.MD` to `CLAUDE.md`
+- Area: Setup
+- Was: `CLAUDE.MD` (uppercase extension)
+- Now: `CLAUDE.md`
+- Why: Ruff's pre-commit hook mis-identified the uppercase `.MD` extension as Python and failed to parse the file
+- Impact: None beyond the filename; lowercase is also the conventional casing
+- Approved by: Lucas
+
+### D-007 — 2026-12-05 — Test repo details filled in
+- Area: Evals / Testing
+- Was: Test repo named only as "Lucas's own small full-stack project"; name, URL, and languages unfilled
+- Now: `distributed-metrics-platform` (https://github.com/Lucas-RW/distributed-metrics-platform), `repo_id` = `distributed-metrics-platform`, languages Go (primary) and Dockerfile. Verified via `gh repo view`: Go 22.6 KB, Dockerfile 358 B
+- Why: Closes the last open item; Stage 1 needs a concrete repo to register and Stage 4's golden dataset is written against it
+- Impact: Stage 1 (repo registration, chunker language map must cover Go), Stage 4 (golden dataset). Note the repo is small (~23 KB of Go), which may limit how many distinct golden questions are answerable — see D-008
+- Approved by: Lucas
+
+### D-008 — 2026-12-05 — Second, larger repo required before Stage 4
+- Area: Evals / Testing
+- Was: Golden dataset and all Planned Comparisons were to be run on the single test repo
+- Now: Stage 4 gains a prerequisite — register a second, larger eval repo (mid-size Go OSS, target ~500+ chunks) and write the golden dataset against it. `distributed-metrics-platform` remains the Stage 1 indexing, sync-worker, and MCP-write-tool repo
+- Why: At ~23 KB / ~30–60 chunks, retrieving top-5 from ~40 points succeeds under every configuration, so the chunking, embedding, fusion, and reranker comparisons would all score the same and the results table would show nothing. A reranker in particular has no noisy tail to correct at that scale
+- Impact: Stage 4 (prerequisite added, golden dataset written against the larger repo), Planned comparisons (now meaningful), Stage 11 results table. No architecture change — multi-repo support already exists per D-003, and this exercises `repo_id` isolation for real
 - Approved by: Lucas
